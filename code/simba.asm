@@ -59,6 +59,19 @@ Stack 100h
 	PicXsize_game equ   128
 	PicXYsize_game equ 4080h
 
+	; New enhanced enemy sprites
+	PicXsize_enemy2 equ   35
+	PicXYsize_enemy2 equ 1623h
+
+	PicXsize_powerup equ  15
+	PicXYsize_powerup equ 078fh
+
+	; Sound frequencies for PC speaker
+	SOUND_HIT equ 800h
+	SOUND_JUMP equ 1000h
+	SOUND_WIN equ 1500h
+	SOUND_LOSE equ 400h
+	SOUND_COLLECT equ 1200h
 
 
 DataSeg
@@ -869,6 +882,10 @@ PutPixelgame:
   	ret
 
 game_over_win:
+        ; Play victory sound
+        mov ax, SOUND_WIN
+        call PlaySound
+
         mov ax, 0013h
         int 10h
         mov dx, offset win
@@ -927,6 +944,10 @@ PutPixelgame1:
   	ret
 
 game_over_lose:
+        ; Play defeat sound
+        mov ax, SOUND_LOSE
+        call PlaySound
+
         mov ax, 0013h
         int 10h
         mov dx, offset lose
@@ -1605,8 +1626,9 @@ return_soc:
 ;/------------------do_it------------------------------------------------/
 do_it:
 
-
-
+        ; Play attack sound
+        mov ax, SOUND_HIT
+        call PlaySound
 
         call clear_simba
         add picx, 5             ; Calling Sub-Programs
@@ -1615,7 +1637,7 @@ do_it:
         call check_hit
         call clear_hit
         call check_place
-        
+
 ret
 ;/------------------Ceck_place------------------------------------------------/
 
@@ -2825,7 +2847,7 @@ Palettee:
         mov al,[bx]
 	shr al,2
 	mov [bx],al
-	inc bx                          ; 0 –256 -> 0 - 64
+	inc bx                          ; 0 ï¿½256 -> 0 - 64
 	loop Palettee
 
  
@@ -2875,6 +2897,109 @@ L33:
 L44:
 
 	ret
+
+;/=======================================================================/
+;/                    ENHANCED FEATURES - VERSION 2.0                    /
+;/=======================================================================/
+
+;/---------------------- Play Sound Effect ------------------------------/
+; Input: AX = Frequency value
+; Uses PC speaker to play a short beep sound
+PlaySound:
+	push ax
+	push bx
+	push cx
+
+	mov bx, ax                  ; Save frequency
+
+	; Enable PC speaker
+	in al, 61h
+	or al, 00000011b            ; Turn on speaker bits
+	out 61h, al
+
+	; Set frequency
+	mov al, 0B6h                ; Timer 2 control
+	out 43h, al
+
+	mov ax, bx                  ; Get frequency back
+	out 42h, al                 ; Low byte
+	mov al, ah
+	out 42h, al                 ; High byte
+
+	; Short delay to let sound play
+	mov cx, 0FFFFh
+sound_loop:
+	dec cx
+	jnz sound_loop
+
+	; Disable PC speaker
+	in al, 61h
+	and al, 11111100b           ; Turn off speaker bits
+	out 61h, al
+
+	pop cx
+	pop bx
+	pop ax
+	ret
+
+;/---------------------- Enhanced Delay ---------------------------------/
+; Variable delay based on CX register
+EnhancedDelay:
+	push ax
+	push cx
+
+delay_outer:
+	mov ax, 0FFFFh
+delay_inner:
+	dec ax
+	jnz delay_inner
+	dec cx
+	jnz delay_outer
+
+	pop cx
+	pop ax
+	ret
+
+;/---------------------- Draw Enhanced Star/Sparkle ---------------------/
+; Draws a sparkling effect at current position
+DrawSparkle:
+	pusha
+
+	mov cx, 5                   ; 5 sparkle iterations
+sparkle_loop:
+	push cx
+
+	; Draw star pattern
+	mov ax, picx
+	mov bx, picy
+	mov cl, 14                  ; Yellow color
+	call PutPixel
+
+	; Draw 4 points around center
+	add ax, 2
+	call PutPixel
+	sub ax, 4
+	call PutPixel
+	add ax, 2
+	add bx, 2
+	call PutPixel
+	sub bx, 4
+	call PutPixel
+
+	; Short delay
+	mov cx, 500h
+	call EnhancedDelay
+
+	pop cx
+	dec cx
+	jnz sparkle_loop
+
+	popa
+	ret
+
+;/=======================================================================/
+;/                     END OF ENHANCED FEATURES                          /
+;/=======================================================================/
 
 
 End Start
